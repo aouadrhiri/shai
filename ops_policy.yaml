@@ -1,0 +1,93 @@
+policy_version: 1
+default: "IMPACTING_REQUIRES_APPROVAL"
+
+deny:
+  - match: { cmd: "rm", flags_any: ["-rf", "-fr", "-r", "--recursive"], targets_any: ["/", "/*", "~", "/etc", "/var", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/home"] }
+  - match: { cmd: "mkfs.*" }
+  - match: { cmd: "dd", args_any_contains: [ "of=/dev/", "if=/dev/zero", "if=/dev/urandom" ] }
+  - match: { cmd: "wipefs" }
+  - match: { cmd: "blkdiscard" }
+  - match: { cmd: "fdisk" }
+  - match: { cmd: "parted" }
+  - match: { cmd: "shutdown" }
+  - match: { cmd: "reboot" }
+  - match: { cmd: "poweroff" }
+  - match: { cmd: "iptables", args_any_contains: ["-F", "--flush"] }
+  - match: { cmd: "nft", args_any_contains: ["flush", "ruleset"] }
+  - match: { cmd: "terraform", args_any_contains: ["apply", "destroy"] }
+  - match: { cmd: "kubectl", args_any_contains: ["delete", "apply", "patch", "rollout", "scale"] }
+  - match: { cmd: "docker", args_any_contains: ["rm", "rmi", "system", "prune", "volume", "network"] }
+
+allow_readonly:
+  linux:
+    - "uname -a"
+    - "uptime"
+    - "date"
+    - "whoami"
+    - "id"
+    - "hostname"
+    - "hostnamectl"
+    - "ls"
+    - "cat"
+    - "head"
+    - "tail"
+    - "grep"
+    - "rg"
+    - "find"
+    - "stat"
+    - "readlink"
+    - "free -m"
+    - "vmstat"
+    - "iostat"
+    - "lscpu"
+    - "lsblk"
+    - "df -h"
+    - "du -sh"
+    - "top -b -n 1"
+    - "ps aux"
+    - "ps -ef"
+    - "ip a"
+    - "ip r"
+    - "ss -lntp"
+    - "netstat -lntp"
+    - "dig"
+    - "nslookup"
+    - "host"
+    - "curl -I"
+    - "systemctl status"
+    - "systemctl list-units --type=service"
+    - "journalctl -u"
+    - "dmesg --ctime"
+  windows_powershell:
+    - "Get-ComputerInfo"
+    - "Get-CimInstance Win32_OperatingSystem"
+    - "Get-Process"
+    - "Get-Service"
+    - "Get-NetTCPConnection"
+    - "Get-NetIPConfiguration"
+    - "ipconfig /all"
+    - "netstat -ano"
+    - "Get-WinEvent"
+    - "Get-EventLog"
+    - "sc query"
+  kubernetes:
+    - "kubectl get"
+    - "kubectl describe"
+    - "kubectl logs"
+    - "kubectl top"
+    - "kubectl api-resources"
+  docker:
+    - "docker ps"
+    - "docker logs"
+    - "docker inspect"
+    - "docker stats --no-stream"
+    - "docker top"
+    - "docker info"
+    - "docker version"
+
+allow_validate:
+  - "nginx -t"
+  - "apachectl configtest"
+  - "httpd -t"
+  - "haproxy -c"
+  - "kubectl diff"

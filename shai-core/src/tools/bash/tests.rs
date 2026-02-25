@@ -1,9 +1,9 @@
-use super::structs::BashToolParams;
 use super::bash::BashTool;
+use super::structs::BashToolParams;
 use crate::tools::{Tool, ToolCapability};
+use serde_json::json;
 use shai_llm::ToolDescription;
 use std::collections::HashMap;
-use serde_json::json;
 
 #[test]
 fn test_bash_tool_permissions() {
@@ -30,8 +30,10 @@ async fn test_bash_tool_execution() {
         timeout: None,
         working_dir: None,
         env: HashMap::new(),
+        approve: false,
+        approve_message: None,
     };
-    
+
     let result = Tool::execute(&tool, params, None).await;
     assert!(result.is_success());
     if let crate::tools::types::ToolResult::Success { output, metadata } = result {
@@ -42,4 +44,20 @@ async fn test_bash_tool_execution() {
     } else {
         panic!("Expected success result");
     }
+}
+
+#[tokio::test]
+async fn test_bash_policy_blocks_forbidden() {
+    let tool = BashTool::new();
+    let params = BashToolParams {
+        command: "rm -rf /".to_string(),
+        timeout: None,
+        working_dir: None,
+        env: HashMap::new(),
+        approve: false,
+        approve_message: None,
+    };
+
+    let result = Tool::execute(&tool, params, None).await;
+    assert!(result.is_error());
 }

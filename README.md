@@ -168,3 +168,55 @@ git clone git@github.com:ovh/shai.git
 cd shai
 cargo build --release
 ```
+
+
+## SHAI Ops
+
+SHAI can be used as an Ops copilot with a dedicated `ops` command namespace and policy-driven shell safety controls.
+
+### Ops commands
+
+```bash
+shai ops doctor
+shai ops doctor --service nginx
+shai ops doctor --service redis --json
+shai ops runbook --incident "502 bad gateway"
+```
+
+`doctor` runs read-only checks and prints:
+- Summary
+- Signals
+- Likely causes
+- Safe checks executed
+- Recommended next checks
+- Recommended fixes (not executed)
+- Risks
+- Rollback plan
+
+### Ops Safety & policy
+
+- Read-only by default
+- Shell commands are classified into: `SAFE_READONLY`, `SAFE_VALIDATE`, `IMPACTING_REQUIRES_APPROVAL`, `FORBIDDEN`
+- Impacting commands require `approve=true` and a non-empty `approve_message`
+- Forbidden commands are blocked by deny rules
+- Every proposed/executed command is audit-logged
+
+Default policy file is `./ops_policy.yaml` (override with `SHAI_OPS_POLICY_PATH`).
+
+### How to run
+
+```bash
+cargo run -p shai -- ops doctor --service linux
+```
+
+### How to test
+
+```bash
+cargo test
+```
+
+### Security notes
+
+- Keep denylist strict for destructive commands (`rm -rf`, disk tools, shutdown/reboot, flush/firewall, destructive kubectl/docker/terraform).
+- Validate configs (`nginx -t`, `apachectl configtest`, `haproxy -c`) before restart/reload actions.
+- Review audit logs at `~/.config/shai/audit/ops_audit.log`.
