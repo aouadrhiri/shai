@@ -7,6 +7,8 @@ PROGNAME="shai"
 REPO="ovh/shai"
 BINARY_NAME="shai"
 INSTALL_DIR="$HOME/.local/bin"
+CONFIG_DIR="$HOME/.config/shai"
+OPS_POLICY_FILE="ops_policy.yaml"
 
 # Colors for output
 RED='\033[0;31m'
@@ -144,11 +146,35 @@ download_binary() {
     fi
 }
 
+# Download text file (config/policy)
+download_text_file() {
+    local download_url="$1"
+    local output_file="$2"
+
+    log_info "Downloading $(basename "$output_file") from $download_url"
+
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL -o "$output_file" "$download_url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$output_file" "$download_url"
+    else
+        log_error "Neither curl nor wget is available"
+        exit 1
+    fi
+}
+
 # Create install directory
 create_install_dir() {
     if [ ! -d "$INSTALL_DIR" ]; then
         log_info "Creating install directory: $INSTALL_DIR"
         mkdir -p "$INSTALL_DIR"
+    fi
+}
+
+create_config_dir() {
+    if [ ! -d "$CONFIG_DIR" ]; then
+        log_info "Creating config directory: $CONFIG_DIR"
+        mkdir -p "$CONFIG_DIR"
     fi
 }
 
@@ -179,6 +205,49 @@ update_path() {
     fi
 }
 
+ensure_policy_path_env() {
+    local shell_profile=""
+
+    if [ -n "$ZSH_VERSION" ]; then
+        shell_profile="$HOME/.zshrc"
+    elif [ -n "$BASH_VERSION" ]; then
+        if [ -f "$HOME/.bash_profile" ]; then
+            shell_profile="$HOME/.bash_profile"
+        else
+            shell_profile="$HOME/.bashrc"
+        fi
+    fi
+
+    if [ -n "$shell_profile" ] && [ -f "$shell_profile" ]; then
+        if ! grep -q "SHAI_OPS_POLICY_PATH" "$shell_profile"; then
+            echo "export SHAI_OPS_POLICY_PATH=\"$CONFIG_DIR/$OPS_POLICY_FILE\"" >> "$shell_profile"
+            log_success "Added SHAI_OPS_POLICY_PATH to $shell_profile"
+            log_warn "Please run 'source $shell_profile' or restart your terminal"
+        fi
+    fi
+}
+
+install_ops_policy() {
+    local ref="$1"
+    local policy_path="$CONFIG_DIR/$OPS_POLICY_FILE"
+
+    create_config_dir
+
+    if [ -f "$policy_path" ]; then
+        log_info "Existing ops policy found at $policy_path (keeping current file)"
+        return 0
+    fi
+
+    local policy_url="https://raw.githubusercontent.com/$REPO/$ref/$OPS_POLICY_FILE"
+
+    if download_text_file "$policy_url" "$policy_path"; then
+        log_success "Installed default ops policy at $policy_path"
+    else
+        log_warn "Could not download default ops policy from $policy_url"
+        log_warn "You can create one manually and set SHAI_OPS_POLICY_PATH"
+    fi
+}
+
 # Main installation function
 main() {
     log_info "Installing $BINARY_NAME..."
@@ -190,12 +259,18 @@ main() {
     
     # Get a release
     local release_json
+    local release_ref
     if [ -n "${SHAI_RELEASE}" ] && [ "${SHAI_RELEASE}" != "latest" ]; then
         release_json=$(get_release_for_tag "${SHAI_RELEASE}")
         download_bin_name=$(get_download_binary_name "${platform}" "${SHAI_RELEASE}")
+        release_ref="${SHAI_RELEASE}"
     else
         release_json=$(get_latest_release)
         download_bin_name=$(get_download_binary_name "${platform}")
+        release_ref=$(echo "$release_json" | grep -o '"tag_name":[[:space:]]*"[^"]*"' | head -n1 | cut -d'"' -f4)
+        if [ -z "$release_ref" ]; then
+            release_ref="main"
+        fi
     fi
     
     if [ -z "$release_json" ]; then
@@ -227,6 +302,10 @@ main() {
     chmod +x "$install_path"
     
     log_success "$BINARY_NAME installed to $install_path"
+
+    # Install default ops policy if available
+    install_ops_policy "$release_ref"
+    ensure_policy_path_env
     
     # Update PATH
     update_path

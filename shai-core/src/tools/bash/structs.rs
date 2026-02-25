@@ -1,5 +1,5 @@
-use serde::Deserialize;
 use schemars::JsonSchema;
+use serde::Deserialize;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -13,4 +13,9 @@ pub struct BashToolParams {
     /// Environment variables to set (optional)
     #[serde(default)]
     pub env: HashMap<String, String>,
+    /// Explicit approval for impacting commands
+    #[serde(default)]
+    pub approve: bool,
+    /// Human approval phrase for impacting commands
+    pub approve_message: Option<String>,
 }
